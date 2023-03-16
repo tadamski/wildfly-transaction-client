@@ -219,22 +219,20 @@ public final class RemoteTransaction extends AbstractTransaction {
         } catch (GeneralSecurityException e) {
             throw new IllegalArgumentException(e);
         }
-        final SimpleTransactionControl control;
-        if(stateRef.get() instanceof Located) {
-            control = null;
-        } else {
+        if(stateRef.get() instanceof Unlocated) {
+            final SimpleTransactionControl control;
             control = provider.getPeerHandle(location, sslContext, authenticationConfiguration).begin(getEstimatedRemainingTime());
-        }
-        try {
-            stateRef.get().join(stateRef, location, control);
-        } catch (Throwable t) {
             try {
-                control.rollback();
-            } catch (Throwable t2) {
-                t2.addSuppressed(t);
-                throw t2;
+                stateRef.get().join(stateRef, location, control);
+            } catch (Throwable t) {
+                try {
+                    control.rollback();
+                } catch (Throwable t2) {
+                    t2.addSuppressed(t);
+                    throw t2;
+                }
+                throw t;
             }
-            throw t;
         }
     }
 

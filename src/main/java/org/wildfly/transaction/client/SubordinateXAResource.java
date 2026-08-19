@@ -126,7 +126,10 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
     }
 
     boolean commitToEnlistment() {
-        return OutflowHandleManager.commit(stateRef);
+        int before = stateRef.get();
+        boolean result = OutflowHandleManager.commit(stateRef);
+        Log.log.tracef("SubordinateXAResource.commitToEnlistment: before=0x%08x after=0x%08x result=%s location=%s", before, stateRef.get(), result, location);
+        return result;
     }
 
     public void start(final Xid xid, final int flags) throws XAException {
@@ -159,6 +162,7 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
 
     public void beforeCompletion(final Xid xid) throws XAException {
         boolean committed = commitToEnlistment();
+        Log.log.tracef("SubordinateXAResource.beforeCompletion: xid=%s committed=%s location=%s", xid, committed, location);
         if (committed) lookup(xid).beforeCompletion();
     }
 
@@ -167,6 +171,7 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
         try {
             boolean committed = commitToEnlistment();
             result = committed ? lookup(xid).prepare() : XA_RDONLY;
+            Log.log.tracef("SubordinateXAResource.prepare: xid=%s result=%s location=%s", xid, result == XA_RDONLY ? "XA_RDONLY" : "XA_OK", location);
         } catch (XAException | RuntimeException exception) {
             if (resourceRegistry != null)
                 resourceRegistry.resourceInDoubt(this);

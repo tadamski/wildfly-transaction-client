@@ -158,13 +158,15 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
     }
 
     public void beforeCompletion(final Xid xid) throws XAException {
-        if (commitToEnlistment()) lookup(xid).beforeCompletion();
+        boolean committed = commitToEnlistment();
+        if (committed) lookup(xid).beforeCompletion();
     }
 
     public int prepare(final Xid xid) throws XAException {
         final int result;
         try {
-            result = commitToEnlistment() ? lookup(xid).prepare() : XA_RDONLY;
+            boolean committed = commitToEnlistment();
+            result = committed ? lookup(xid).prepare() : XA_RDONLY;
         } catch (XAException | RuntimeException exception) {
             if (resourceRegistry != null)
                 resourceRegistry.resourceInDoubt(this);
@@ -178,7 +180,8 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
 
     public void commit(final Xid xid, final boolean onePhase) throws XAException {
         try {
-            if (commitToEnlistment()) lookup(xid).commit(onePhase);
+            boolean committed = commitToEnlistment();
+            if (committed) lookup(xid).commit(onePhase);
         } catch (XAException | RuntimeException exception) {
             if (resourceRegistry != null)
                 resourceRegistry.resourceInDoubt(this);

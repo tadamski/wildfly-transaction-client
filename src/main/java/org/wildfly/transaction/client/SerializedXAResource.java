@@ -32,13 +32,21 @@ final class SerializedXAResource implements Serializable {
 
     private final URI location;
     private final String parentName;
+    /**
+     * The node that held the branch when this resource was stored. Added later: data stored by an earlier
+     * version has no such field and reads it as {@code null}, which is the earlier behaviour.
+     */
+    private final String routeHint;
 
-    SerializedXAResource(final URI location, final String parentName) {
+    SerializedXAResource(final URI location, final String parentName, final String routeHint) {
         this.location = location;
         this.parentName = parentName;
+        this.routeHint = routeHint;
     }
 
     Object readResolve() {
-        return new SubordinateXAResource(location, FL_COMMITTED | FL_CONFIRMED, parentName);
+        final SubordinateXAResource resource = new SubordinateXAResource(location, FL_COMMITTED | FL_CONFIRMED, parentName);
+        resource.setRouteHint(routeHint);
+        return resource;
     }
 }

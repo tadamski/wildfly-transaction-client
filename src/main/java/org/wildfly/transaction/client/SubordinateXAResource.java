@@ -56,6 +56,7 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
     private long startTime = 0L;
     private volatile Xid xid;
     private int capturedTimeout;
+    private volatile String routeHint;
 
     private final AtomicInteger stateRef = new AtomicInteger(0);
 
@@ -79,6 +80,14 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
         this.xid = xid;
         this.resourceRegistry = recoveryRegistry;
         this.authenticationContext = authCtx;
+    }
+
+    String getRouteHint() {
+        return routeHint;
+    }
+
+    void setRouteHint(final String routeHint) {
+        this.routeHint = routeHint;
     }
 
     Xid getXid() {
@@ -219,7 +228,7 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
     }
 
     private SubordinateTransactionControl lookup(final Xid xid) throws XAException {
-        return getRemoteTransactionPeer().lookupXid(xid);
+        return getRemoteTransactionPeer().lookupXid(xid, routeHint);
     }
 
     private RemoteTransactionProvider getProvider() {
@@ -278,7 +287,24 @@ final class SubordinateXAResource implements XAResource, XARecoverable, Serializ
     }
 
     Object writeReplace() {
-        return new SerializedXAResource(location, parentName);
+        return new SerializedXAResource(location, parentName, currentRouteHint());
+    }
+
+    /**
+     * The node that holds the branch, to be stored with the resource: after a restart the peer no longer
+     * knows it. Serialization must not fail because of it, so any problem means "no hint".
+     */
+    private String currentRouteHint() {
+        final String known = routeHint;
+        final Xid xid = this.xid;
+        if (known != null || xid == null) {
+            return known;
+        }
+        try {
+            return getRemoteTransactionPeer().getRouteHint(xid);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public String toString() {

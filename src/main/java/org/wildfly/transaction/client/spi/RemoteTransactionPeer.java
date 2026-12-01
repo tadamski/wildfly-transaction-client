@@ -42,6 +42,34 @@ public interface RemoteTransactionPeer {
     SubordinateTransactionControl lookupXid(Xid xid) throws XAException;
 
     /**
+     * Look up an outflow handle for a remote transaction, knowing which node holds it. The hint is what
+     * {@link #getRouteHint(Xid)} returned before this client was restarted. A peer that sits behind a load balancer
+     * can use it to reach, or to recognise, the node that holds the subordinate transaction. The default
+     * implementation ignores the hint.
+     *
+     * @param xid the transaction ID
+     * @param routeHint the hint remembered with the transaction, or {@code null} if there is none
+     * @return the handle for the remote transaction
+     * @throws XAException if the lookup failed for some reason
+     */
+    @NotNull
+    default SubordinateTransactionControl lookupXid(Xid xid, String routeHint) throws XAException {
+        return lookupXid(xid);
+    }
+
+    /**
+     * Get a hint that identifies the node that holds the subordinate transaction with the given XID. The hint is
+     * stored with the transaction and is given back to {@link #lookupXid(Xid, String)} after a restart.
+     * The default implementation has no hint.
+     *
+     * @param xid the transaction ID
+     * @return the hint, or {@code null} if this peer has none
+     */
+    default String getRouteHint(Xid xid) {
+        return null;
+    }
+
+    /**
      * Acquire a list of all unresolved subordinate transactions from the location associated with this provider.
      *
      * @param flag the recovery flag
